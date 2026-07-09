@@ -109,11 +109,23 @@ For users employing AI coding assistants (e.g., ChatGPT, Claude, GitHub Copilot)
 
 ## 7. Demonstration
 
-A simulated dataset is provided to verify the installation and execution environment:
+### Quick Start (Simulated Case)
+A built-in simulated dataset is provided to verify the installation and execution environment:
 ```bash
 uv run python examples/run_example.py
 ```
 This command performs CI-DRT inversion on synthetic data, displaying the resulting DRT profile and Nyquist plot to confirm algorithmic functionality.
+
+### 100-Case Benchmark Dataset
+To reproduce the large-scale validation results presented in our publication (`test_100_cases.py`), you must acquire the 1.5GB benchmark dataset hosted on Zenodo:
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21276234.svg)](https://doi.org/10.5281/zenodo.21276234)
+
+1. Download the benchmark dataset archive from the Zenodo link above.
+2. Extract the contents so that the data resides in `dataset/benchmark_dataset/` within this repository.
+3. Execute the validation suite:
+   ```bash
+   uv run python test_100_cases.py
+   ```
 
 ---
 
