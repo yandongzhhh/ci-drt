@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ci-drt"
+version = "1.0.0"
+description = "Current Interruption Distribution of Relaxation Times (CI-DRT) framework."
+authors = [
+  { name="Yandong" },
+]
+requires-python = ">=3.9"
+dependencies = [
+    "numpy<2.0",
+    "scipy",
+    "pandas",
+    "matplotlib"
+]
+
+[tool.setuptools.packages.find]
+include = ["ci_drt*"]
