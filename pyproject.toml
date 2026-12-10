@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ci-drt"
-version = "1.0.0"
+version = "2.0.0"
 description = "Current Interruption Distribution of Relaxation Times (CI-DRT) framework."
 authors = [
   { name="Yandong" },
