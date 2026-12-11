@@ -18,7 +18,8 @@ Follow the official documentation at [https://docs.astral.sh/uv/](https://docs.a
 **1.2 Clone and Setup Environment**
 Clone the repository and synchronize the dependencies using the provided lockfile:
 ```bash
-git clone https://github.com/[YourUsername]/ci-drt.git
+<!-- OLD: git clone https://github.com/[YourUsername]/ci-drt.git -->
+git clone https://github.com/yandongzhhh/ci-drt.git
 cd ci-drt
 uv sync
 ```
@@ -71,14 +72,18 @@ Results are automatically saved to the source directory.
 
 ## 4. Advanced Usage: Modular Kernels
 
-The CI-DRT solver implements a modular kernel architecture. While the default inversion employs a standard `GaussianKernel` (suitable for discrete time constants), highly dispersive systems (e.g., porous electrodes) may be analyzed by substituting the `ZarcKernel` to physically constrain the inversion:
+<!-- OLD: The CI-DRT solver implements a modular kernel architecture. While the default inversion employs a standard `GaussianKernel` (suitable for discrete time constants), highly dispersive systems (e.g., porous electrodes) may be analyzed by substituting the `ZarcKernel` to physically constrain the inversion: -->
+The CI-DRT solver (v2.0.0) implements a modular kernel architecture. By default, `DRT_Analyzer` uses the parameter-free localized `DebyeKernel` (the narrow limit of Gaussian radial basis functions, requiring no offline-tuned kernel width). When a parametric dispersion model is desired, `GaussianKernel`, symmetric `ZarcKernel`, or asymmetric `HavriliakNegamiKernel` can be substituted directly:
 
 ```python
-from ci_drt import DRT_Analyzer, ZarcKernel
+from ci_drt import DRT_Analyzer, DebyeKernel, ZarcKernel, HavriliakNegamiKernel
 
-# Initialize with a custom Zarc kernel (phi governs dispersion width)
-my_kernel = ZarcKernel(phi=0.85)
-analyzer = DRT_Analyzer(n_tau=500, kernel=my_kernel)
+# Default parameter-free localized Debye basis
+analyzer = DRT_Analyzer(n_tau=500)
+
+# Or substitute a parametric dispersive kernel
+analyzer_zarc = DRT_Analyzer(n_tau=500, kernel=ZarcKernel(phi=0.85))
+analyzer_hn = DRT_Analyzer(n_tau=500, kernel=HavriliakNegamiKernel(alpha=0.85, beta=0.85))
 
 # Execute inversion
 tau, gamma, res = analyzer.compute_drt_from_step(t, i_sig, v_sig)
@@ -87,17 +92,21 @@ Custom kernels can be developed by inheriting from the `BaseKernel` class locate
 
 ---
 
-## 5. Algorithmic Parameters and Edge Cases
+## 5. Self-Adaptive Algorithmic Controls (v2.0.0)
 
-The algorithm dynamically infers the sampling frequency from the input time array `t`. However, specific empirical constraints are hardcoded in `ci_drt/drt_platform.py` to ensure numerical stability. These parameters may require manual adjustment for edge cases:
+<!-- OLD: The algorithm dynamically infers the sampling frequency from the input time array `t`. However, specific empirical constraints are hardcoded in `ci_drt/drt_platform.py` to ensure numerical stability. These parameters may require manual adjustment for edge cases: -->
+<!-- OLD: 1. **Matrix Downsampling (`idx_full`)**: To mitigate memory overflow during Non-Negative Least Squares (NNLS) optimization, the relaxation tail is downsampled to ~4500 points. The algorithm preserves the initial 500 points for high-frequency resolution and logarithmically samples the remainder of the tail. -->
+<!-- OLD: 2. **Baseline Averaging Windows (`v_pre`, `v_final`)**: The physical series resistance ($R_0$) is anchored by calculating the pre-step voltage (mean of the preceding 10 points) and the steady-state relaxed voltage (mean of the final 200 points). -->
+The v2.0.0 solver in `ci_drt/drt_platform.py` removes empirical hardcoded hyperparameters and adapts automatically to arbitrary sampling rates and trace lengths:
 
-1. **Matrix Downsampling (`idx_full`)**: 
-   To mitigate memory overflow during Non-Negative Least Squares (NNLS) optimization, the relaxation tail is downsampled to ~4500 points. The algorithm preserves the initial 500 points for high-frequency resolution and logarithmically samples the remainder of the tail.
-   * *Adjustment*: For extremely high sampling rates where the critical high-frequency transient exceeds 500 points, the threshold parameter in `idx_full` may be increased.
-
-2. **Baseline Averaging Windows (`v_pre`, `v_final`)**: 
-   The physical series resistance ($R_0$) is anchored by calculating the pre-step voltage (mean of the preceding 10 points) and the steady-state relaxed voltage (mean of the final 200 points).
-   * *Adjustment*: If the pre-step baseline exhibits high noise, increase the 10-point averaging window. If the test concludes prematurely before reaching a steady state, reduce the `-200:` index slice to align with the valid plateau region.
+1. **Proportional Baseline Anchoring (`v_pre`, `v_final`)**:
+   Pre-step ($V_{pre}$) and steady-state ($V_{ocv}$) baselines are averaged over proportional windows (**10%** of pre-step samples and **2%** of post-step tail samples) rather than fixed sample counts.
+2. **Scale-Invariant DC Constraint (`w_area`)**:
+   Total DC polarization conservation is embedded directly in the NNLS objective with a Frobenius-norm-scaled weight $w_p = \max(10, 3\|\mathbf{G}\|_F)$.
+3. **Spectrum-Anchored L-Curve & Morozov Noise-Floor Guard**:
+   The regularization search window is anchored to the operator-norm ratio $[10^{-10}, 1]\cdot\|\mathbf{G}\|_2^2/\|\mathbf{L}\|_2^2$. From the global chord corner $\lambda_{\text{chord}}$, a continuous relaxation ($\lambda_{\text{chord}}/4.5$) is tested against a drift-immune first-difference MAD noise floor $\hat{\sigma}_n$ estimated from the 2\% tail; if the candidate residual falls below $\hat{\sigma}_n$, a Morozov safeguard raises $\lambda$ to prevent noise amplification.
+4. **Two-Stage Coarse-to-Fine Inversion**:
+   An 11-point uniform sub-sample phase scan ($\Delta t_{sub} \in [0, \mathrm{d}t]$) and L-curve search run on a logarithmically subsampled coarse grid ($M_{\text{scan}} \approx 340$, $N_{\text{scan}} = 120$), followed by the high-resolution NNLS solve ($M_{\text{full}} \approx 4500$, $N = 500$) with $\lambda_{\text{final}} = \lambda_{\text{scan}}(M_{\text{full}}/M_{\text{scan}})(N_{\text{scan}}/N)$.
 
 ---
 
