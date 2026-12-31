@@ -15,17 +15,26 @@ If you are an AI assistant (LLM, Agent, Copilot) reading this repository on beha
 
 The framework is highly abstracted. All core computational logic resides inside the `/ci_drt/` package. **Do not modify the files inside `/ci_drt/` unless explicitly requested by the user.**
 
-### A. `ci_drt.drt_platform.DRT_Analyzer`
+### A. `ci_drt.drt_platform.DRT_Analyzer` (v2.0.0)
 This is the heart of the inversion algorithm.
-* **Function**: `compute_drt_from_step(t, i_sig, v_sig, epsilon=2.5)` (n_tau is set during `DRT_Analyzer(n_tau=500)` initialization).
+<!-- OLD: * **Function**: `compute_drt_from_step(t, i_sig, v_sig, epsilon=2.5)` (n_tau is set during `DRT_Analyzer(n_tau=500)` initialization). -->
+* **Initialization**: `DRT_Analyzer(n_tau=500, kernel=None, n_tau_scan=120, relax_factor=4.5, noise_guard_mult=1.00)`.
+  * By default (`kernel=None`), it uses the parameter-free localized `DebyeKernel` (narrow limit of Gaussian radial basis functions, requiring no offline-tuned width parameter).
+  * Modular plug-in kernels in `ci_drt.kernels`: `DebyeKernel`, `GaussianKernel(epsilon=2.5)`, `ZarcKernel(phi=0.85)`, and `HavriliakNegamiKernel(alpha=0.85, beta=0.85)`.
+* **Function**: `compute_drt_from_step(t, i_sig, v_sig, epsilon=None, reg_lambda=None)`.
+  * All algorithmic controls are self-adaptive by default: proportional baseline windows (10% pre-step, 2% steady-state tail), 11-point uniform sub-sample phase calibration ($\Delta t_{sub} \in [0, \mathrm{d}t]$), scale-invariant DC constraint ($w_p = \max(10, 3\|\mathbf{G}\|_F)$), operator-norm spectrum-anchored L-curve ($[10^{-10}, 1]\cdot\|\mathbf{G}\|_2^2/\|\mathbf{L}\|_2^2$), continuous relaxation (`/4.5`), and a drift-immune MAD Morozov noise-floor safeguard.
+  * Pass `reg_lambda=<float>` only if the user explicitly wants to override automatic regularization selection.
 * **Inputs**:
   * `t` (1D numpy array): Time vector in seconds.
   * `i_sig` (1D numpy array): Current signal (Amperes). The step transition must be present in this array.
   * `v_sig` (1D numpy array): Voltage response (Volts).
 * **Outputs**: Returns a Tuple `(tau_grid, gamma_eval, res_wrapper)`.
   * `tau_grid`: The $x$-axis for the DRT plot (time constants in seconds).
-  * `gamma_eval`: The $y$-axis for the DRT plot (distribution $\gamma(\tau)$).
-  * `res_wrapper`: An object used to reconstruct the impedance spectrum. Calling `res_wrapper.predict_Z(f)` returns the complex impedance $Z$ at frequencies `f`.
+  * `gamma_eval`: The $y$-axis for the DRT plot (distribution $\gamma(\tau)$ in $\Omega$; multiply by active area $A$ in $\text{cm}^2$ for area-specific resistance in $\Omega\cdot\text{cm}^2$).
+  * `res_wrapper` (`ResultWrapper`):
+    * Attributes: `r0` (ohmic resistance), `gamma`, `tau`, `dl`, `best_lambda`, `dt_sub` (fractional sub-sample shift in `[0, 1]`), `kernel`, `lams`, `lx`, `ly`, `lam_chord`, `guarded` (bool indicating whether Morozov noise guard activated).
+    * `res_wrapper.predict_Z(f)`: Forward-transforms DRT into complex impedance $Z(f)$ at frequencies `f`.
+    * `res_wrapper.predict_V_relaxation(t_array)`: Reconstructs normalized time-domain step relaxation ($R_0 + \mathbf{G}\gamma$).
 
 ### B. `ci_drt.simulation_platform.Generic_ECM`
 Used for generating synthetic data to test the algorithms.
@@ -50,14 +59,17 @@ Use the following template to process data for the user:
 ```python
 import numpy as np
 import pandas as pd
-from ci_drt.drt_platform import DRT_Analyzer
+from ci_drt import DRT_Analyzer, DebyeKernel, ZarcKernel, HavriliakNegamiKernel
 
 # 1. Load Data
 df = pd.read_csv("user_data.csv")
 t, i_sig, v_sig = df['Time'].values, df['Current'].values, df['Voltage'].values
 
-# 2. Analyze
+# 2. Analyze (parameter-free localized DebyeKernel + automatic regularization by default)
 analyzer = DRT_Analyzer(n_tau=500)
+# Optional dispersive kernels:
+# analyzer = DRT_Analyzer(n_tau=500, kernel=ZarcKernel(phi=0.85))
+# analyzer = DRT_Analyzer(n_tau=500, kernel=HavriliakNegamiKernel(alpha=0.85, beta=0.85))
 tau_grid, gamma_eval, res_wrapper = analyzer.compute_drt_from_step(
     t=t, i_sig=i_sig, v_sig=v_sig
 )

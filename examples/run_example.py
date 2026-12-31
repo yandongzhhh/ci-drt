@@ -6,7 +6,7 @@ import sys
 
 # Add parent directory to path to import ci_drt
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-from ci_drt import DRT_Analyzer, GaussianKernel, ZarcKernel
+from ci_drt import DRT_Analyzer, DebyeKernel, GaussianKernel, ZarcKernel, HavriliakNegamiKernel
 from ci_drt.simulation_platform import Generic_ECM, StepSineGenerator
 
 def main():
@@ -49,12 +49,13 @@ def main():
     # 2. Run CI-DRT Inversion
     print("Running CI-DRT inversion...")
     
-    # Initialize Analyzer. By default, it uses GaussianKernel(epsilon=2.5).
-    # For highly dispersive systems, you could use a Zarc kernel like this:
-    # my_kernel = ZarcKernel(phi=0.85)
-    # analyzer = DRT_Analyzer(n_tau=200, kernel=my_kernel)
-    
-    analyzer = DRT_Analyzer(n_tau=200)
+    # Initialize Analyzer. By default (v2.0.0), it uses the parameter-free DebyeKernel
+    # with autonomous spectrum-anchored L-curve + Morozov noise-floor regularization.
+    # For parametric dispersive models, plug in ZarcKernel or HavriliakNegamiKernel:
+    # analyzer = DRT_Analyzer(n_tau=500, kernel=ZarcKernel(phi=0.85))
+    # analyzer = DRT_Analyzer(n_tau=500, kernel=HavriliakNegamiKernel(alpha=0.85, beta=0.85))
+
+    analyzer = DRT_Analyzer(n_tau=500)
     tau_grid, gamma_eval, res_wrapper = analyzer.compute_drt_from_step(
         t=t, 
         i_sig=i_sig, 

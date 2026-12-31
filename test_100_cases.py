@@ -46,9 +46,8 @@ def run_all():
         t, v = data['time'], data['v']
         i_sig = np.where(t < 0.001, 1.0, 0.0)
         
-        # Inversion
-        # We use epsilon=2.066 as in the original script
-        tau_g, g_inf, wrp = analyzer.compute_drt_from_step(t, i_sig, v, epsilon=2.066)
+        # Inversion (v2.0.0 parameter-free DebyeKernel + automatic regularization)
+        tau_g, g_inf, wrp = analyzer.compute_drt_from_step(t, i_sig, v)
         
         # Load Truth
         df_circ = pd.read_csv(f"{ds_path}/circuits/{cid}.csv")

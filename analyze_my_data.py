@@ -14,14 +14,12 @@ from ci_drt.drt_platform import DRT_Analyzer
 # Path to your CSV file. It must have columns: 'Time', 'Current', 'Voltage'
 DATA_FILE = "data/sample_data.csv" 
 
-# The algorithm needs to know roughly how many time constants to search for.
-# 200 is a safe default for high resolution.
-N_TAU = 200 
+# Number of logarithmically spaced relaxation time constants (500 is the v2.0.0 default).
+N_TAU = 500
 
-# Regularization parameter (how smooth the curve should be). 
-# If your data is very noisy, you might increase this (e.g., 1e-10).
-# If your peaks are merging, you might decrease it (e.g., 1e-13).
-REG_LAMBDA = 4.5e-12 
+# Regularization parameter: leave as None for automatic spectrum-anchored L-curve
+# selection with Morozov noise-floor protection (recommended).
+REG_LAMBDA = None
 
 
 # =====================================================================
@@ -47,9 +45,10 @@ def main():
     try:
         # Run the core algorithm
         tau_grid, gamma_eval, res_wrapper = analyzer.compute_drt_from_step(
-            t=t, 
-            i_sig=i_sig, 
-            v_sig=v_sig
+            t=t,
+            i_sig=i_sig,
+            v_sig=v_sig,
+            reg_lambda=REG_LAMBDA,
         )
     except Exception as e:
         print(f"Error during inversion: {e}")
